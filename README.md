@@ -1,24 +1,30 @@
-# AntiC
+<p align="center">
+  <img src="assets/icon/antic_logo.png" width="96" alt="AntiC logo" />
+</p>
 
-Aplikasi Android sederhana berbasis **Flutter** yang berjalan **100% offline** untuk menandai hari ini telah lolos dan menjaga *streak* harian.
+<h1 align="center">AntiC</h1>
 
-## Fitur Utama
+<p align="center">
+  Aplikasi Android sederhana berbasis Flutter & SQLite (100% offline) untuk menandai hari yang telah lolos dan menjaga streak harian.
+</p>
 
-- **Dashboard** — Menampilkan *streak* berjalan, status hari ini (dengan tombol cepat tandai/batal), ringkasan 7 hari terakhir, rekor terbaik, capaian bulan ini, dan total hari lolos.
-- **Catat** — Kalender interaktif untuk menandai atau membatalkan tanggal hari ini maupun tanggal-tanggal sebelumnya. Tanggal mendatang dikunci otomatis.
-- **Pengaturan** — Tema (`Sistem` / `Terang` / `Gelap`), jadwal pengingat harian (waktu bebas), pilihan suara notifikasi (bawaan aplikasi atau pilih file audio dari HP), pratinjau suara, tombol tes notifikasi pop-up/layar kunci, serta pintasan pengaturan notifikasi & optimasi baterai Android.
+## Fitur
 
-## Arsitektur & Teknologi
+- **Dashboard** — Streak harian, status hari ini, tombol cepat tandai/batal, ringkasan 7 hari terakhir, rekor, capaian bulan ini, dan total.
+- **Catat** — Kalender interaktif bergaya biru muda ala Google Calendar dengan progres bulanan. Tanggal hari ini maupun sebelumnya dapat diubah; tanggal mendatang dikunci otomatis.
+- **Pengaturan** — Tema (`Sistem`, `Terang`, `Gelap`), hapus semua data, serta halaman khusus **Notifikasi** berisi:
+  - Pengingat harian dengan pemilih waktu *scroll-wheel* 24 jam
+  - Suara bawaan aplikasi atau file audio kustom dari HP (lengkap dengan pratinjau)
+  - Notifikasi pop-up (*heads-up*) & tampil di layar kunci dengan *smart skip* bila hari ini sudah ditandai
+  - Status langsung izin notifikasi & optimasi baterai perangkat
 
-- **Framework**: Flutter (Material 3)
-- **Pola Arsitektur**: MVVM + Repository Pattern (`ChangeNotifier` + `ListenableBuilder`)
-- **Database Lokal**: SQLite (`sqflite`) dengan tabel `daily_logs` (`date_key TEXT PRIMARY KEY` berformat `YYYY-MM-DD`)
-- **Preferensi Lokal**: `shared_preferences` (`SharedPreferencesAsync`)
-- **Notifikasi Lokal**: `flutter_local_notifications` + `timezone` + `flutter_timezone`
-  - Channel dinamis per versi suara (kompatibel Android 8.0+)
-  - Pop-up (*heads-up*) & tampil di layar kunci (`Importance.max`, `Priority.high`, `NotificationVisibility.public`)
-  - *Smart skip*: melewati pengingat hari ini bila hari ini sudah ditandai lolos
-  - Native Android `MethodChannel` + `FileProvider` untuk memilih, menyalin, dan memberikan izin baca audio kustom ke `com.android.systemui`
+## Teknologi
+
+- Flutter (Material 3) · MVVM + Repository Pattern (`ChangeNotifier` + `ListenableBuilder`)
+- SQLite (`sqflite`) untuk tabel `daily_logs` (`date_key TEXT PRIMARY KEY` berformat `YYYY-MM-DD`)
+- `shared_preferences` (`SharedPreferencesAsync`) untuk pengaturan lokal
+- `flutter_local_notifications` + `timezone` + `flutter_timezone`
+- Native Kotlin `MethodChannel` + `FileProvider` untuk audio kustom, pratinjau, dan status optimasi baterai
 
 ## Menjalankan Proyek
 

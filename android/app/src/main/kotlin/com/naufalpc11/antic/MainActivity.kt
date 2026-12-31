@@ -6,6 +6,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -98,6 +99,15 @@ class MainActivity : FlutterActivity() {
                             startActivity(intent)
                             result.success(true)
                         } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+
+                    "isIgnoringBatteryOptimizations" -> {
+                        try {
+                            val pm = getSystemService(POWER_SERVICE) as PowerManager
+                            result.success(pm.isIgnoringBatteryOptimizations(packageName))
+                        } catch (_: Exception) {
                             result.success(false)
                         }
                     }

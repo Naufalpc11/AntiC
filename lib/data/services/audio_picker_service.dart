@@ -70,6 +70,17 @@ class AudioPickerService {
     } catch (_) {}
   }
 
+  Future<bool> isIgnoringBatteryOptimizations() async {
+    try {
+      final result = await _channel.invokeMethod<bool>(
+        'isIgnoringBatteryOptimizations',
+      );
+      return result ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> openBatterySettings() async {
     try {
       await _channel.invokeMethod<bool>('openBatterySettings');

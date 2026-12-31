@@ -10,6 +10,7 @@ import 'features/checkin/views/checkin_view.dart';
 import 'features/dashboard/view_models/dashboard_view_model.dart';
 import 'features/dashboard/views/dashboard_view.dart';
 import 'features/settings/view_models/settings_view_model.dart';
+import 'features/settings/views/notification_settings_view.dart';
 import 'features/settings/views/settings_view.dart';
 
 /// Root 3-tab navigation shell (`Dashboard`, `Catat`, `Pengaturan`).
@@ -120,7 +121,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           DashboardView(
             viewModel: _dashboardVm,
             onOpenCheckin: () => _selectTab(1),
-            onOpenSettings: () => _selectTab(2),
+            onOpenSettings: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      NotificationSettingsView(viewModel: _settingsVm),
+                ),
+              );
+            },
           ),
           CheckinView(viewModel: _checkinVm),
           SettingsView(viewModel: _settingsVm),

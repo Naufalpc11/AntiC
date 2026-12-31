@@ -1,427 +1,178 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_toast.dart';
 import '../view_models/settings_view_model.dart';
+import 'notification_settings_view.dart';
 
-class SettingsView extends StatefulWidget {
+class SettingsView extends StatelessWidget {
   const SettingsView({super.key, required this.viewModel});
 
   final SettingsViewModel viewModel;
 
-  @override
-  State<SettingsView> createState() => _SettingsViewState();
-}
-
-class _SettingsViewState extends State<SettingsView> {
-  @override
-  void initState() {
-    super.initState();
-    widget.viewModel.refreshPermissionStatus();
-  }
-
-  void _showMessage(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Future<void> _pickTime() async {
-    final current = widget.viewModel.settings;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: current.reminderHour,
-        minute: current.reminderMinute,
+  void _openNotifications(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationSettingsView(viewModel: viewModel),
       ),
-      helpText: 'Pilih Jam Pengingat Harian',
-      cancelText: 'Batal',
-      confirmText: 'Simpan',
-    );
-    if (picked == null) return;
-    await widget.viewModel.setReminderTime(picked);
-    _showMessage(
-      'Pengingat diatur ke pukul ${widget.viewModel.reminderTimeLabel}.',
     );
   }
 
-  Future<void> _pickCustomAudio() async {
-    try {
-      final name = await widget.viewModel.pickAndUseCustomSound();
-      if (name != null) {
-        _showMessage('Suara notifikasi diganti ke "$name".');
-      }
-    } catch (e) {
-      _showMessage('Gagal memilih file audio: $e');
-    }
-  }
-
-  Future<void> _confirmClearAll() async {
+  Future<void> _confirmClearAll(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hapus semua catatan?'),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus semua data?'),
         content: const Text(
-          'Semua tanggal yang sudah ditandai dan streak akan dihapus permanen dari perangkat ini.',
+          'Semua tanggal yang ditandai akan dihapus permanen.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('Batal'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Hapus'),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
-    await widget.viewModel.clearAllLogs();
-    _showMessage('Semua catatan berhasil dihapus.');
+    if (confirmed != true || !context.mounted) return;
+    await viewModel.clearAllLogs();
+    if (!context.mounted) return;
+    AppToast.show(context, 'Semua data dihapus');
   }
 
   @override
   Widget build(BuildContext context) {
-    final vm = widget.viewModel;
     return ListenableBuilder(
-      listenable: vm,
+      listenable: viewModel,
       builder: (context, _) {
-        final s = vm.settings;
-        final colorScheme = Theme.of(context).colorScheme;
-        final isCustom = s.hasValidCustomSound;
+        final s = viewModel.settings;
+        final cs = Theme.of(context).colorScheme;
 
         return SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            children: [
-              Text(
-                'Pengaturan',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Atur tema, jadwal pengingat, dan suara notifikasi.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Theme section
-              const _SectionLabel('Tampilan'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tema Aplikasi',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<ThemeMode>(
-                          segments: const [
-                            ButtonSegment(
-                              value: ThemeMode.system,
-                              label: Text('Sistem'),
-                              icon: Icon(Icons.brightness_auto_rounded),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.light,
-                              label: Text('Terang'),
-                              icon: Icon(Icons.light_mode_rounded),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.dark,
-                              label: Text('Gelap'),
-                              icon: Icon(Icons.dark_mode_rounded),
-                            ),
-                          ],
-                          selected: {s.themeMode},
-                          onSelectionChanged: (selection) {
-                            vm.setThemeMode(selection.first);
-                          },
-                        ),
-                      ),
-                    ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  Text(
+                    'Pengaturan',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
-              // Reminder section
-              const _SectionLabel('Pengingat Harian'),
-              Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 4,
-                      ),
-                      title: const Text(
-                        'Aktifkan Pengingat',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: const Text(
-                        'Muncul sebagai pop-up & di layar kunci. Otomatis dilewati bila hari ini sudah ditandai.',
-                      ),
-                      value: s.reminderEnabled,
-                      onChanged: (value) async {
-                        final warning = await vm.setReminderEnabled(value);
-                        if (warning != null) {
-                          _showMessage(warning);
-                        } else if (value) {
-                          _showMessage(
-                            'Pengingat harian aktif pukul ${vm.reminderTimeLabel}.',
-                          );
-                        } else {
-                          _showMessage('Pengingat harian dinonaktifkan.');
-                        }
-                      },
-                    ),
-                    const Divider(height: 1, indent: 18, endIndent: 18),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 4,
-                      ),
-                      leading: const Icon(Icons.schedule_rounded),
-                      title: const Text(
-                        'Jam Pengingat',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        s.reminderEnabled
-                            ? 'Setiap hari pukul ${vm.reminderTimeLabel}'
-                            : 'Tersimpan pukul ${vm.reminderTimeLabel} (belum aktif)',
-                      ),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          vm.reminderTimeLabel,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                      onTap: _pickTime,
-                    ),
-                    if (s.reminderEnabled &&
-                        (!vm.notificationsAllowed ||
-                            !vm.exactAlarmAllowed)) ...[
-                      const Divider(height: 1, indent: 18, endIndent: 18),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: colorScheme.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                !vm.notificationsAllowed
-                                    ? 'Izin notifikasi mati. Aktifkan agar pengingat muncul.'
-                                    : 'Izin alarm tepat waktu belum aktif.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colorScheme.error,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: vm.openNotificationSettings,
-                              child: const Text('Buka'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Sound section
-              const _SectionLabel('Suara Notifikasi'),
-              Card(
-                child: Column(
-                  children: [
-                    _SoundOptionTile(
-                      icon: Icons.music_note_rounded,
-                      title: 'Suara bawaan aplikasi',
-                      subtitle: 'Nada lembut bawaan (default)',
-                      selected: !isCustom,
-                      onTap: () async {
-                        await vm.useDefaultSound();
-                        _showMessage('Menggunakan suara bawaan aplikasi.');
-                      },
-                      onPreview: () async {
-                        try {
-                          await vm.previewDefaultSound();
-                        } catch (_) {
-                          _showMessage('Tidak dapat memutar pratinjau suara.');
-                        }
-                      },
-                    ),
-                    const Divider(height: 1, indent: 18, endIndent: 18),
-                    _SoundOptionTile(
-                      icon: Icons.audio_file_rounded,
-                      title: 'Pilih audio dari HP',
-                      subtitle: s.customSoundName ?? 'Belum ada audio dipilih',
-                      selected: isCustom,
-                      onTap: vm.isBusy ? null : _pickCustomAudio,
-                      onPreview: s.customSoundUri == null
-                          ? null
-                          : () async {
-                              try {
-                                await vm.previewCustomSound();
-                              } catch (_) {
-                                _showMessage(
-                                  'Tidak dapat memutar file audio ini.',
-                                );
-                              }
-                            },
-                    ),
-                    const Divider(height: 1, indent: 18, endIndent: 18),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                      child: Row(
+                  // Theme selector (custom responsive 3-pill toggle, never wraps mid-word)
+                  const _GroupHeader('Tampilan'),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: vm.isBusy ? null : _pickCustomAudio,
-                              icon: vm.isBusy
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.folder_open_rounded),
-                              label: Text(
-                                s.customSoundUri == null
-                                    ? 'Pilih File Audio'
-                                    : 'Ganti File Audio',
-                              ),
-                            ),
+                          Text(
+                            'Tema',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w600),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              onPressed: () async {
-                                final error = await vm.sendTestNotification();
-                                if (error != null) {
-                                  _showMessage(error);
-                                } else {
-                                  _showMessage('Tes notifikasi dikirim.');
-                                }
-                              },
-                              icon: const Icon(
-                                Icons.notifications_active_outlined,
-                              ),
-                              label: const Text('Tes Notif'),
-                            ),
+                          const SizedBox(height: 10),
+                          _ThemeSelector(
+                            selected: s.themeMode,
+                            onChanged: viewModel.setThemeMode,
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
+                  ),
+                  const SizedBox(height: 18),
 
-              // Android reliability helpers
-              const _SectionLabel('Keandalan & Data Offline'),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
+                  // Notification sub-page entry
+                  const _GroupHeader('Notifikasi'),
+                  Card(
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 2,
-                      ),
-                      leading: const Icon(Icons.notifications_outlined),
-                      title: const Text('Pengaturan Notifikasi Sistem'),
-                      subtitle: const Text(
-                        'Atur pop-up, layar kunci, atau prioritas channel',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: vm.openNotificationSettings,
-                    ),
-                    const Divider(height: 1, indent: 18, endIndent: 18),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 2,
-                      ),
-                      leading: const Icon(Icons.battery_saver_rounded),
-                      title: const Text('Optimasi Baterai'),
-                      subtitle: const Text(
-                        'Nonaktifkan pembatasan bila pengingat sering terlambat',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: vm.openBatterySettings,
-                    ),
-                    const Divider(height: 1, indent: 18, endIndent: 18),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 2,
+                        horizontal: 16,
+                        vertical: 4,
                       ),
                       leading: Icon(
-                        Icons.offline_pin_rounded,
-                        color: colorScheme.primary,
+                        s.reminderEnabled
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_outlined,
+                        color: s.reminderEnabled
+                            ? cs.primary
+                            : cs.onSurfaceVariant,
                       ),
-                      title: const Text('Penyimpanan Full Offline'),
-                      subtitle: const Text(
-                        'Seluruh data streak tersimpan lokal di database SQLite perangkat ini.',
+                      title: const Text(
+                        'Pengingat & Suara',
+                        style: TextStyle(fontWeight: FontWeight.w500),
                       ),
+                      subtitle: Text(
+                        s.reminderEnabled
+                            ? '${viewModel.reminderTimeLabel} · ${s.soundLabel}'
+                            : 'Nonaktif',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      onTap: () => _openNotifications(context),
                     ),
-                    const Divider(height: 1, indent: 18, endIndent: 18),
-                    ListTile(
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Offline data
+                  const _GroupHeader('Data'),
+                  Card(
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
+                        horizontal: 16,
                         vertical: 2,
                       ),
                       leading: Icon(
                         Icons.delete_outline_rounded,
-                        color: colorScheme.error,
+                        color: cs.error,
                       ),
                       title: Text(
-                        'Hapus Semua Catatan',
-                        style: TextStyle(color: colorScheme.error),
+                        'Hapus semua data',
+                        style: TextStyle(
+                          color: cs.error,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                      onTap: _confirmClearAll,
+                      onTap: () => _confirmClearAll(context),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  Center(
+                    child: Text(
+                      'AntiC · v0.1.0 · Offline',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },
@@ -429,21 +180,20 @@ class _SettingsViewState extends State<SettingsView> {
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader(this.text);
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: 6, bottom: 8),
       child: Text(
-        text.toUpperCase(),
+        text,
         style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.7,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
@@ -451,58 +201,65 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _SoundOptionTile extends StatelessWidget {
-  const _SoundOptionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-    required this.onPreview,
-  });
+class _ThemeSelector extends StatelessWidget {
+  const _ThemeSelector({required this.selected, required this.onChanged});
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback? onTap;
-  final VoidCallback? onPreview;
+  final ThemeMode selected;
+  final ValueChanged<ThemeMode> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final options = [
+      (ThemeMode.system, 'Sistem'),
+      (ThemeMode.light, 'Terang'),
+      (ThemeMode.dark, 'Gelap'),
+    ];
 
-    return ListTile(
-      contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-      leading: Icon(
-        selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off,
-        color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
       ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (onPreview != null)
-            IconButton(
-              tooltip: 'Dengar pratinjau',
-              onPressed: onPreview,
-              icon: Icon(Icons.play_circle_outline_rounded, color: colorScheme.primary),
+      child: Row(
+        children: options.map((entry) {
+          final isSelected = entry.$1 == selected;
+          return Expanded(
+            child: InkWell(
+              onTap: () => onChanged(entry.$1),
+              borderRadius: BorderRadius.circular(9),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                decoration: BoxDecoration(
+                  color: isSelected ? cs.surface : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                  border: isSelected
+                      ? Border.all(color: cs.outlineVariant)
+                      : null,
+                ),
+                alignment: Alignment.center,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    entry.$2,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: isSelected ? cs.primary : cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-        ],
+          );
+        }).toList(),
       ),
-      onTap: onTap,
     );
   }
 }

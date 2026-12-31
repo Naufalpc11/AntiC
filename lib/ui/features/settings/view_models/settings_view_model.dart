@@ -26,11 +26,13 @@ class SettingsViewModel extends ChangeNotifier {
 
   bool _notificationsAllowed = true;
   bool _exactAlarmAllowed = true;
+  bool _batteryUnrestricted = true;
   bool _isBusy = false;
 
   AppSettings get settings => _settingsRepository.settings;
   bool get notificationsAllowed => _notificationsAllowed;
   bool get exactAlarmAllowed => _exactAlarmAllowed;
+  bool get batteryUnrestricted => _batteryUnrestricted;
   bool get isBusy => _isBusy;
 
   bool get _todayPassed => _logRepository.isPassed(DateKey.today());
@@ -44,6 +46,8 @@ class SettingsViewModel extends ChangeNotifier {
     _notificationsAllowed = await _notificationService
         .areNotificationsEnabled();
     _exactAlarmAllowed = await _notificationService.canScheduleExactAlarms();
+    _batteryUnrestricted = await _audioService
+        .isIgnoringBatteryOptimizations();
     notifyListeners();
   }
 
@@ -61,13 +65,11 @@ class SettingsViewModel extends ChangeNotifier {
       _notificationsAllowed = perms.notificationsGranted;
       _exactAlarmAllowed = perms.exactAlarmGranted;
 
-      if (!perms.notificationsGranted) {
-        warning =
-            'Izin notifikasi belum aktif. Aktifkan di Pengaturan Notifikasi agar pengingat dapat muncul.';
-      } else if (!perms.exactAlarmGranted) {
-        warning =
-            'Izin alarm tepat waktu belum aktif. Pengingat tetap jalan, namun waktunya bisa sedikit bergeser.';
-      }
+    if (!perms.notificationsGranted) {
+      warning = 'Izin notifikasi belum aktif.';
+    } else if (!perms.exactAlarmGranted) {
+      warning = 'Izin alarm tepat waktu belum aktif.';
+    }
     }
 
     final next = settings.copyWith(reminderEnabled: enabled);

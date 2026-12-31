@@ -1,16 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../domain/models/app_settings.dart';
+import '../../ui/core/utils/date_key.dart';
 import 'audio_picker_service.dart';
 
 /// Handles local daily reminder scheduling, dynamic sound channels,
-/// pop-up (heads-up) alerts, lock screen visibility, and smart today-skip.
+/// heads-up pop-up alerts, lock screen visibility, and smart today-skip.
 class NotificationService {
   NotificationService({
     FlutterLocalNotificationsPlugin? plugin,
@@ -22,14 +23,18 @@ class NotificationService {
   static const int _rollingDays = 14;
   static const int _testNotificationId = 9001;
   static const String _channelPrefix = 'antic_reminder_v';
-  static const String _channelName = 'Pengingat Harian AntiC';
+  static const String _channelName = 'Pengingat Harian';
   static const String _channelDescription =
-      'Pengingat harian untuk menandai hari ini telah lolos.';
+      'Notifikasi pengingat untuk menandai hari ini.';
+  static const Color _accentBlue = Color(0xFF1A73E8);
 
   final FlutterLocalNotificationsPlugin _plugin;
   final AudioPickerService _audioService;
+
   VoidCallback? _onNotificationTap;
   bool _initialized = false;
+  int? _preparedChannelVersion;
+  String? _lastScheduleSignature;
 
   Future<void> initialize({VoidCallback? onNotificationTap}) async {
     if (_initialized) return;
@@ -48,9 +53,7 @@ class NotificationService {
 
     await _plugin.initialize(
       settings: initSettings,
-      onDidReceiveNotificationResponse: (_) {
-        _onNotificationTap?.call();
-      },
+      onDidReceiveNotificationResponse: (_) => _onNotificationTap?.call(),
     );
 
     final launchDetails = await _plugin.getNotificationAppLaunchDetails();
@@ -61,7 +64,6 @@ class NotificationService {
     _initialized = true;
   }
 
-  /// Requests Android 13+ notification permission and Android 12+/14+ exact alarm access.
   Future<({bool notificationsGranted, bool exactAlarmGranted})>
   requestPermissions() async {
     final android = _plugin
@@ -109,7 +111,6 @@ class NotificationService {
   String channelIdFor(AppSettings settings) =>
       '$_channelPrefix${settings.channelVersion}';
 
-  /// Removes an obsolete channel ID so Android Settings stays tidy when sounds change.
   Future<void> deleteOldChannel(int oldVersion) async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
@@ -120,9 +121,7 @@ class NotificationService {
       await android.deleteNotificationChannel(
         channelId: '$_channelPrefix$oldVersion',
       );
-    } catch (_) {
-      // Safe to ignore if the channel never existed.
-    }
+    } catch (_) {}
   }
 
   Future<AndroidNotificationDetails> _buildAndroidDetails(
@@ -138,25 +137,27 @@ class NotificationService {
         : const RawResourceAndroidNotificationSound('default_reminder');
 
     final channelId = channelIdFor(settings);
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-
-    if (android != null) {
-      await android.createNotificationChannel(
-        AndroidNotificationChannel(
-          channelId,
-          _channelName,
-          description: _channelDescription,
-          importance: Importance.max,
-          playSound: true,
-          sound: sound,
-          enableVibration: true,
-          showBadge: true,
-          audioAttributesUsage: AudioAttributesUsage.notification,
-        ),
-      );
+    if (_preparedChannelVersion != settings.channelVersion) {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android != null) {
+        await android.createNotificationChannel(
+          AndroidNotificationChannel(
+            channelId,
+            _channelName,
+            description: _channelDescription,
+            importance: Importance.max,
+            playSound: true,
+            sound: sound,
+            enableVibration: true,
+            showBadge: true,
+            audioAttributesUsage: AudioAttributesUsage.notification,
+          ),
+        );
+      }
+      _preparedChannelVersion = settings.channelVersion;
     }
 
     return AndroidNotificationDetails(
@@ -164,6 +165,7 @@ class NotificationService {
       _channelName,
       channelDescription: _channelDescription,
       icon: 'ic_stat_check',
+      color: _accentBlue,
       importance: Importance.max,
       priority: Priority.high,
       visibility: NotificationVisibility.public,
@@ -171,33 +173,39 @@ class NotificationService {
       sound: sound,
       enableVibration: true,
       category: AndroidNotificationCategory.reminder,
-      ticker: 'Waktunya menandai hari ini lolos',
+      ticker: 'Pengingat AntiC',
     );
   }
 
-  /// Reschedules a 14-day rolling window of reminders.
+  /// Schedules a 14-day rolling window of reminders, skipping today if already marked.
   ///
-  /// When [todayPassed] is true, today's reminder is skipped cleanly so the user
-  /// is not nagged after already checking in.
+  /// Uses a lightweight signature so repeated app resumes don't churn AlarmManager.
   Future<void> syncSchedule(
     AppSettings settings, {
     required bool todayPassed,
+    bool force = false,
   }) async {
     if (!_initialized) return;
+
+    final exactAllowed = await canScheduleExactAlarms();
+    final todayKey = DateKey.today();
+    final signature =
+        '${settings.reminderEnabled}|${settings.reminderHour}:${settings.reminderMinute}|'
+        '${settings.channelVersion}|$todayPassed|$todayKey|$exactAllowed';
+
+    if (!force && signature == _lastScheduleSignature) return;
+    _lastScheduleSignature = signature;
 
     await _cancelScheduledWindow();
     if (!settings.reminderEnabled) return;
 
     final androidDetails = await _buildAndroidDetails(settings);
     final details = NotificationDetails(android: androidDetails);
-
-    final exactAllowed = await canScheduleExactAlarms();
     final scheduleMode = exactAllowed
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
     final now = tz.TZDateTime.now(tz.local);
-    var startOffset = 0;
     final todayTarget = tz.TZDateTime(
       tz.local,
       now.year,
@@ -206,10 +214,7 @@ class NotificationService {
       settings.reminderHour,
       settings.reminderMinute,
     );
-
-    if (todayPassed || !todayTarget.isAfter(now)) {
-      startOffset = 1;
-    }
+    final startOffset = (todayPassed || !todayTarget.isAfter(now)) ? 1 : 0;
 
     for (var i = 0; i < _rollingDays; i++) {
       final target = tz.TZDateTime(
@@ -223,8 +228,8 @@ class NotificationService {
 
       await _plugin.zonedSchedule(
         id: _baseScheduleId + i,
-        title: 'Sudah lolos hari ini?',
-        body: 'Buka menu Catat untuk menandai hari ini dan jaga streakmu tetap menyala.',
+        title: 'Tandai hari ini',
+        body: 'Buka Catat untuk menjaga streakmu.',
         scheduledDate: target,
         notificationDetails: details,
         androidScheduleMode: scheduleMode,
@@ -233,15 +238,14 @@ class NotificationService {
     }
   }
 
-  /// Fires an immediate test notification using the currently configured channel and sound.
   Future<void> showTestNotification(AppSettings settings) async {
     if (!_initialized) return;
 
     final androidDetails = await _buildAndroidDetails(settings);
     await _plugin.show(
       id: _testNotificationId,
-      title: 'Tes Pengingat AntiC',
-      body: 'Notifikasi pop-up, layar kunci, dan suara (${settings.soundLabel}) siap digunakan.',
+      title: 'Pengingat AntiC',
+      body: 'Notifikasi aktif (${settings.soundLabel}).',
       notificationDetails: NotificationDetails(android: androidDetails),
       payload: 'open_checkin',
     );
